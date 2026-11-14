@@ -1,6 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import Image from "next/image";
+import { ImagePlus, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -25,6 +27,7 @@ export default function AdminCategoriasPage() {
   const [categories, setCategories] = useState<Category[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState({
@@ -67,6 +70,38 @@ export default function AdminCategoriasPage() {
   const resetForm = () => {
     setEditingId(null);
     setForm({ name: "", slug: "", parentId: "", description: "", imageUrl: "", visible: true });
+  };
+
+  const uploadFile = async (files: File[]) => {
+    const file = files.find((f) => f.type.startsWith("image/"));
+    if (!file) {
+      showToast({
+        title: "Archivo no válido",
+        description: "Solo se permiten archivos de imagen (JPG, PNG, WEBP…).",
+        variant: "error",
+      });
+      return;
+    }
+    setUploading(true);
+    try {
+      const fd = new FormData();
+      fd.append("file", file);
+      const res = await fetch("/api/upload/cloudinary", { method: "POST", body: fd });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.url) {
+        throw new Error(data.error || "No se pudo subir la imagen");
+      }
+      setForm((f) => ({ ...f, imageUrl: data.url }));
+      showToast({ title: "Imagen subida", variant: "success" });
+    } catch (e: unknown) {
+      showToast({
+        title: "Error al subir la imagen",
+        description: e instanceof Error ? e.message : undefined,
+        variant: "error",
+      });
+    } finally {
+      setUploading(false);
+    }
   };
 
   const startEdit = (c: Category) => {
@@ -227,12 +262,63 @@ export default function AdminCategoriasPage() {
                 />
               </div>
               <div>
-                <label className="mb-1 block text-sm font-medium">Imagen URL (opcional)</label>
-                <Input
-                  value={form.imageUrl}
-                  onChange={(e) => setForm((f) => ({ ...f, imageUrl: e.target.value }))}
-                  placeholder="https://res.cloudinary.com/.../image/upload/esplendor/landing/makeup"
-                />
+                <label className="mb-1 block text-sm font-medium">Imagen (opcional)</label>
+                <div
+                  className="flex flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-input bg-background px-3 py-4 text-center transition-colors hover:border-primary/50"
+                  onDragOver={(e) => {
+                    e.preventDefault();
+                    e.dataTransfer.dropEffect = "copy";
+                  }}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    void uploadFile(Array.from(e.dataTransfer.files));
+                  }}
+                >
+                  {form.imageUrl ? (
+                    <div className="relative h-24 w-24 overflow-hidden rounded-lg border border-border">
+                      <Image
+                        src={form.imageUrl}
+                        alt="Vista previa"
+                        fill
+                        sizes="96px"
+                        className="object-cover"
+                        unoptimized
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setForm((f) => ({ ...f, imageUrl: "" }))}
+                        className="absolute right-1 top-1 rounded-full bg-background/90 p-1 text-foreground shadow-sm transition-colors hover:bg-destructive hover:text-destructive-foreground"
+                        aria-label="Quitar imagen"
+                      >
+                        <X className="h-3 w-3" aria-hidden="true" />
+                      </button>
+                    </div>
+                  ) : (
+                    <ImagePlus className="h-6 w-6 text-muted-foreground" aria-hidden="true" />
+                  )}
+                  <input
+                    type="file"
+                    accept="image/*"
+                    hidden
+                    id="category-image-upload"
+                    onChange={(e) => {
+                      void uploadFile(Array.from(e.target.files || []));
+                      e.target.value = "";
+                    }}
+                  />
+                  <label
+                    htmlFor="category-image-upload"
+                    className="cursor-pointer text-xs font-medium text-primary hover:underline"
+                  >
+                    {uploading ? "Subiendo..." : "Arrastra una imagen o haz clic para subir"}
+                  </label>
+                  <Input
+                    className="h-8 text-xs"
+                    value={form.imageUrl}
+                    onChange={(e) => setForm((f) => ({ ...f, imageUrl: e.target.value }))}
+                    placeholder="…o pega la URL de la imagen"
+                  />
+                </div>
               </div>
               <div>
                 <label className="mb-1 block text-sm font-medium">Categoría padre (opcional)</label>
