@@ -245,11 +245,6 @@ export function ProductDetailClient({ initialProduct }: Props) {
                   <Plus className="h-4 w-4" aria-hidden="true" />
                 </button>
               </div>
-              {maxStock > 0 && maxStock <= 5 && (
-                <span className="text-body-sm text-destructive">
-                  Últimas {maxStock} unidades
-                </span>
-              )}
             </div>
 
             <Button
