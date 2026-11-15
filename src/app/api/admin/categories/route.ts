@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import { Prisma } from "@prisma/client";
 import { requireAdminApi } from "@/lib/auth-guard";
 
@@ -38,6 +39,8 @@ export async function POST(req: NextRequest) {
       },
     });
 
+    revalidatePath("/");
+    revalidatePath("/tienda");
     return NextResponse.json(category, { status: 201 });
   } catch (error) {
     console.error("POST /api/admin/categories error:", error);

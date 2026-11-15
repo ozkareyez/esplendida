@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import { Prisma } from "@prisma/client";
 import { requireAdminApi } from "@/lib/auth-guard";
 
@@ -23,6 +24,8 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
       },
     });
 
+    revalidatePath("/");
+    revalidatePath("/tienda");
     return NextResponse.json(category);
   } catch (error) {
     console.error("PUT /api/admin/categories/[id] error:", error);
@@ -45,6 +48,8 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
     const { prisma } = await import("@/lib/prisma");
     const { id } = await params;
     await prisma.category.delete({ where: { id } });
+    revalidatePath("/");
+    revalidatePath("/tienda");
     return NextResponse.json({ success: true });
   } catch (error) {
     console.error("DELETE /api/admin/categories/[id] error:", error);

@@ -349,8 +349,14 @@ export default function AdminCategoriasPage() {
                 </label>
               </div>
               <div className="flex gap-2">
-                <Button type="submit" disabled={saving}>
-                  {saving ? "Guardando..." : editingId ? "Actualizar" : "Crear"}
+                <Button type="submit" disabled={saving || uploading}>
+                  {uploading
+                    ? "Subiendo imagen..."
+                    : saving
+                      ? "Guardando..."
+                      : editingId
+                        ? "Actualizar"
+                        : "Crear"}
                 </Button>
                 {editingId && (
                   <Button type="button" variant="outline" onClick={resetForm}>
