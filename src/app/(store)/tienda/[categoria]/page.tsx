@@ -1,9 +1,16 @@
 "use client";
 
-import { useState, useEffect, use } from "react";
+import { useState, useEffect, use, useRef } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { ShoppingCart, FilterX, SlidersHorizontal, ChevronDown } from "lucide-react";
+import {
+  ShoppingCart,
+  FilterX,
+  SlidersHorizontal,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useCart } from "@/hooks/use-cart";
@@ -39,12 +46,27 @@ interface CategoryMeta {
 }
 
 const EMPTY_FILTERS = { marca: "", precioMin: "", precioMax: "", ordenar: "novedad" };
+const PER_PAGE = 20;
 const SORT = [
   { value: "novedad", label: "Más recientes" },
   { value: "precio-asc", label: "Precio: menor a mayor" },
   { value: "precio-desc", label: "Precio: mayor a menor" },
   { value: "nombre-asc", label: "Nombre: A-Z" },
 ];
+
+function getPageNumbers(current: number, totalPages: number): (number | "ellipsis")[] {
+  if (totalPages <= 7) {
+    return Array.from({ length: totalPages }, (_, i) => i + 1);
+  }
+  const pages: (number | "ellipsis")[] = [1];
+  const start = Math.max(2, current - 1);
+  const end = Math.min(totalPages - 1, current + 1);
+  if (start > 2) pages.push("ellipsis");
+  for (let i = start; i <= end; i += 1) pages.push(i);
+  if (end < totalPages - 1) pages.push("ellipsis");
+  pages.push(totalPages);
+  return pages;
+}
 
 const SELECT_BASE =
   "input-elegant cursor-pointer appearance-none bg-[url('data:image/svg+xml;utf8,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22%236B7280%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22><polyline points=%226 9 12 15 18 9%22/></svg>')] bg-[length:16px] bg-[right_0.75rem_center] bg-no-repeat pr-10";
@@ -58,6 +80,10 @@ export default function CategoriaPage({ params, searchParams }: CategoryPageProp
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [showFilters, setShowFilters] = useState(false);
+  const [page, setPage] = useState(1);
+  const [total, setTotal] = useState(0);
+  const [totalPages, setTotalPages] = useState(0);
+  const gridRef = useRef<HTMLDivElement>(null);
   const [filters, setFilters] = useState(() => ({
     ...EMPTY_FILTERS,
     marca: typeof resolvedSearchParams.marca === "string" ? resolvedSearchParams.marca : "",
@@ -79,6 +105,8 @@ export default function CategoriaPage({ params, searchParams }: CategoryPageProp
         if (filters.precioMin) qs.set("precioMin", filters.precioMin);
         if (filters.precioMax) qs.set("precioMax", filters.precioMax);
         qs.set("ordenar", filters.ordenar);
+        qs.set("page", String(page));
+        qs.set("perPage", String(PER_PAGE));
 
         const res = await fetch(`/api/tienda/${categoria}?${qs}`);
         if (!res.ok) {
@@ -89,6 +117,8 @@ export default function CategoriaPage({ params, searchParams }: CategoryPageProp
           setProducts(data.products || []);
           setCategory(data.category ?? null);
           setBrands(Array.isArray(data.brands) ? data.brands : []);
+          setTotal(typeof data.total === "number" ? data.total : 0);
+          setTotalPages(typeof data.totalPages === "number" ? data.totalPages : 0);
         }
       } catch (err) {
         console.error(err);
@@ -105,7 +135,7 @@ export default function CategoriaPage({ params, searchParams }: CategoryPageProp
     return () => {
       cancelled = true;
     };
-  }, [categoria, filters]);
+  }, [categoria, filters, page]);
 
   const addItem = useCart((s) => s.addItem);
 
@@ -124,6 +154,23 @@ export default function CategoriaPage({ params, searchParams }: CategoryPageProp
   const activeFilterCount =
     [filters.marca, filters.precioMin, filters.precioMax].filter(Boolean).length;
   const hasFilters = activeFilterCount > 0 || filters.ordenar !== EMPTY_FILTERS.ordenar;
+
+  const updateFilters = (next: typeof filters) => {
+    setFilters(next);
+    setPage(1);
+  };
+
+  const goToPage = (nextPage: number) => {
+    if (nextPage === page || nextPage < 1) return;
+    if (totalPages > 0 && nextPage > totalPages) return;
+    setPage(nextPage);
+    requestAnimationFrame(() =>
+      gridRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })
+    );
+  };
+
+  const firstItem = total === 0 ? 0 : (page - 1) * PER_PAGE + 1;
+  const lastItem = Math.min(page * PER_PAGE, total);
 
   const categoryName = category?.name ?? categoria;
 
@@ -162,8 +209,14 @@ export default function CategoriaPage({ params, searchParams }: CategoryPageProp
               {categoryName}
             </h1>
             <p className="text-body mt-2 text-muted-foreground">
-              {products.length} {products.length === 1 ? "producto" : "productos"}
-              {hasFilters ? " encontrados" : " disponibles"}
+              {loading ? (
+                "Cargando productos…"
+              ) : (
+                <>
+                  {total} {total === 1 ? "producto" : "productos"}
+                  {hasFilters ? " encontrados" : " disponibles"}
+                </>
+              )}
             </p>
           </div>
 
@@ -204,7 +257,7 @@ export default function CategoriaPage({ params, searchParams }: CategoryPageProp
                 <Button
                   variant="ghost"
                   className="h-9 px-2 text-body-sm"
-                  onClick={() => setFilters({ ...EMPTY_FILTERS })}
+                  onClick={() => updateFilters({ ...EMPTY_FILTERS })}
                 >
                   <FilterX className="h-4 w-4" aria-hidden="true" />
                   Limpiar
@@ -216,7 +269,7 @@ export default function CategoriaPage({ params, searchParams }: CategoryPageProp
               <legend className={legendClass}>Marca</legend>
               <select
                 value={filters.marca}
-                onChange={(e) => setFilters({ ...filters, marca: e.target.value })}
+                onChange={(e) => updateFilters({ ...filters, marca: e.target.value })}
                 className={SELECT_BASE}
               >
                 <option value="">Todas las marcas</option>
@@ -240,7 +293,7 @@ export default function CategoriaPage({ params, searchParams }: CategoryPageProp
                     type="number"
                     inputMode="numeric"
                     value={filters.precioMin}
-                    onChange={(e) => setFilters({ ...filters, precioMin: e.target.value })}
+                    onChange={(e) => updateFilters({ ...filters, precioMin: e.target.value })}
                     placeholder="Mín"
                     className="input-elegant"
                     min={0}
@@ -255,7 +308,7 @@ export default function CategoriaPage({ params, searchParams }: CategoryPageProp
                     type="number"
                     inputMode="numeric"
                     value={filters.precioMax}
-                    onChange={(e) => setFilters({ ...filters, precioMax: e.target.value })}
+                    onChange={(e) => updateFilters({ ...filters, precioMax: e.target.value })}
                     placeholder="Máx"
                     className="input-elegant"
                     min={0}
@@ -268,7 +321,7 @@ export default function CategoriaPage({ params, searchParams }: CategoryPageProp
               <legend className={legendClass}>Ordenar por</legend>
               <select
                 value={filters.ordenar}
-                onChange={(e) => setFilters({ ...filters, ordenar: e.target.value })}
+                onChange={(e) => updateFilters({ ...filters, ordenar: e.target.value })}
                 className={SELECT_BASE}
               >
                 {SORT.map((option) => (
@@ -282,7 +335,7 @@ export default function CategoriaPage({ params, searchParams }: CategoryPageProp
         </aside>
 
         {/* Retícula */}
-        <div className="min-w-0 flex-1">
+        <div ref={gridRef} className="min-w-0 flex-1 scroll-mt-28">
           {loading ? (
             <div className="grid grid-cols-2 gap-4 sm:gap-5 xl:grid-cols-4 xl:gap-6">
               {Array.from({ length: 8 }).map((_, i) => (
@@ -312,7 +365,7 @@ export default function CategoriaPage({ params, searchParams }: CategoryPageProp
               </p>
               <Button
                 className="h-11 px-6"
-                onClick={() => setFilters({ ...EMPTY_FILTERS })}
+                onClick={() => updateFilters({ ...EMPTY_FILTERS })}
               >
                 Reintentar
               </Button>
@@ -329,7 +382,7 @@ export default function CategoriaPage({ params, searchParams }: CategoryPageProp
                   : "Esta categoría está vacía por ahora."}
               </p>
               {hasFilters && (
-                <Button className="h-11 px-6" onClick={() => setFilters({ ...EMPTY_FILTERS })}>
+                <Button className="h-11 px-6" onClick={() => updateFilters({ ...EMPTY_FILTERS })}>
                   <FilterX className="h-4 w-4" aria-hidden="true" />
                   Limpiar filtros
                 </Button>
@@ -339,7 +392,8 @@ export default function CategoriaPage({ params, searchParams }: CategoryPageProp
             <>
               <div className="mb-6 hidden items-center justify-between lg:flex">
                 <p className="text-body-sm text-muted-foreground">
-                  {products.length} {products.length === 1 ? "producto" : "productos"}
+                  Mostrando {firstItem}–{lastItem} de {total}{" "}
+                  {total === 1 ? "producto" : "productos"}
                 </p>
                 <div className="flex items-center gap-3">
                   <label htmlFor="orden-desktop" className="text-body-sm text-muted-foreground">
@@ -348,7 +402,7 @@ export default function CategoriaPage({ params, searchParams }: CategoryPageProp
                   <select
                     id="orden-desktop"
                     value={filters.ordenar}
-                    onChange={(e) => setFilters({ ...filters, ordenar: e.target.value })}
+                    onChange={(e) => updateFilters({ ...filters, ordenar: e.target.value })}
                     className={cn(SELECT_BASE, "w-56 py-2.5")}
                   >
                     {SORT.map((option) => (
@@ -434,6 +488,65 @@ export default function CategoriaPage({ params, searchParams }: CategoryPageProp
                   </li>
                 ))}
               </ul>
+
+              {totalPages > 1 && (
+                <nav
+                  className="mt-10 flex flex-col items-center gap-3"
+                  aria-label="Paginación de productos"
+                >
+                  <p className="text-body-sm text-muted-foreground lg:hidden">
+                    Mostrando {firstItem}–{lastItem} de {total}{" "}
+                    {total === 1 ? "producto" : "productos"}
+                  </p>
+                  <div className="flex flex-wrap items-center justify-center gap-2">
+                    <Button
+                      variant="outline"
+                      size="icon"
+                      className="h-10 w-10"
+                      onClick={() => goToPage(page - 1)}
+                      disabled={page <= 1}
+                      aria-label="Página anterior"
+                    >
+                      <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+                    </Button>
+
+                    {getPageNumbers(page, totalPages).map((item, index) =>
+                      item === "ellipsis" ? (
+                        <span
+                          key={`ellipsis-${index}`}
+                          className="inline-flex h-10 w-10 items-center justify-center text-sm text-muted-foreground"
+                          aria-hidden="true"
+                        >
+                          …
+                        </span>
+                      ) : (
+                        <Button
+                          key={item}
+                          variant={item === page ? "default" : "outline"}
+                          size="icon"
+                          className="h-10 w-10 tabular-nums"
+                          onClick={() => goToPage(item)}
+                          aria-label={`Página ${item}`}
+                          aria-current={item === page ? "page" : undefined}
+                        >
+                          {item}
+                        </Button>
+                      )
+                    )}
+
+                    <Button
+                      variant="outline"
+                      size="icon"
+                      className="h-10 w-10"
+                      onClick={() => goToPage(page + 1)}
+                      disabled={page >= totalPages}
+                      aria-label="Página siguiente"
+                    >
+                      <ChevronRight className="h-4 w-4" aria-hidden="true" />
+                    </Button>
+                  </div>
+                </nav>
+              )}
             </>
           )}
         </div>

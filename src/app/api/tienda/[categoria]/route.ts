@@ -14,6 +14,11 @@ export async function GET(
     const precioMin = searchParams.get("precioMin");
     const precioMax = searchParams.get("precioMax");
     const ordenar = searchParams.get("ordenar") || "novedad";
+    const page = Math.max(1, parseInt(searchParams.get("page") || "1", 10) || 1);
+    const perPage = Math.min(
+      Math.max(1, parseInt(searchParams.get("perPage") || "20", 10) || 20),
+      100
+    );
 
     const where: Prisma.ProductWhereInput = {
       category: { slug: categoria },
@@ -32,7 +37,7 @@ export async function GET(
     if (ordenar === "precio-desc") orderBy = { price: "desc" };
     if (ordenar === "nombre-asc") orderBy = { name: "asc" };
 
-    const [category, brands, products] = await Promise.all([
+    const [category, brands, total, products] = await Promise.all([
       prisma.category.findUnique({
         where: { slug: categoria },
         select: { name: true, slug: true, description: true, imageUrl: true },
@@ -44,6 +49,7 @@ export async function GET(
         orderBy: { name: "asc" },
         select: { name: true, slug: true },
       }),
+      prisma.product.count({ where }),
       prisma.product.findMany({
         where,
         orderBy,
@@ -52,13 +58,18 @@ export async function GET(
           category: { select: { name: true, slug: true } },
           _count: { select: { variants: true } },
         },
-        take: 50,
+        skip: (page - 1) * perPage,
+        take: perPage,
       }),
     ]);
 
     return NextResponse.json({
       category,
       brands,
+      total,
+      page,
+      perPage,
+      totalPages: Math.ceil(total / perPage),
       products: products.map((p) => ({
         id: p.id,
         name: p.name,
