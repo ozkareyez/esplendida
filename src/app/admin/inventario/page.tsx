@@ -9,7 +9,9 @@ import {
   History,
   RefreshCw,
   Search,
+  SlidersHorizontal,
   TrendingUp,
+  X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -18,6 +20,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/ui/empty-state";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { AdminPageContainer, AdminPageHeader } from "@/components/admin/admin-page";
+import { useToast } from "@/hooks/use-toast";
 import { cn, formatCurrency } from "@/lib/utils";
 
 interface Variant {
@@ -91,6 +94,7 @@ function fmtDateTime(iso: string) {
 }
 
 export default function AdminInventarioPage() {
+  const showToast = useToast((s) => s.showToast);
   const [variants, setVariants] = useState<Variant[]>([]);
   const [movements, setMovements] = useState<Movement[]>([]);
   const [loading, setLoading] = useState(true);
@@ -102,6 +106,11 @@ export default function AdminInventarioPage() {
   const [movQuery, setMovQuery] = useState("");
   const [debouncedMovQuery, setDebouncedMovQuery] = useState("");
   const [focusVariantId, setFocusVariantId] = useState<string | null>(null);
+
+  const [adjustVariant, setAdjustVariant] = useState<Variant | null>(null);
+  const [adjustValue, setAdjustValue] = useState("");
+  const [adjustReason, setAdjustReason] = useState("");
+  const [adjustSaving, setAdjustSaving] = useState(false);
 
   const movSectionRef = useRef<HTMLDivElement>(null);
 
@@ -191,6 +200,75 @@ export default function AdminInventarioPage() {
     requestAnimationFrame(() =>
       movSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })
     );
+  };
+
+  const openAdjust = (variant: Variant) => {
+    setAdjustVariant(variant);
+    setAdjustValue(String(variant.stock));
+    setAdjustReason("Corrección de stock inicial");
+  };
+
+  const closeAdjust = () => {
+    if (adjustSaving) return;
+    setAdjustVariant(null);
+    setAdjustValue("");
+    setAdjustReason("");
+  };
+
+  const handleAdjustStock = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!adjustVariant) return;
+
+    const nextStock = Number(adjustValue);
+    if (!Number.isInteger(nextStock) || nextStock < 0) {
+      showToast({
+        title: "Stock inválido",
+        description: "Ingresa un número entero mayor o igual a cero.",
+        variant: "error",
+      });
+      return;
+    }
+    if (nextStock === adjustVariant.stock) {
+      showToast({ title: "El stock no cambió", variant: "error" });
+      return;
+    }
+
+    setAdjustSaving(true);
+    try {
+      const res = await fetch("/api/admin/inventario/movimientos", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          variantId: adjustVariant.id,
+          type: "AJUSTE",
+          quantity: nextStock,
+          motivo: adjustReason.trim() || "Ajuste manual de stock",
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "No se pudo ajustar el stock");
+
+      setVariants((prev) =>
+        prev.map((v) => (v.id === adjustVariant.id ? { ...v, stock: data.stockAfter } : v))
+      );
+      showToast({
+        title: "Stock actualizado",
+        description: `${adjustVariant.product.name} — ${adjustVariant.name}: ${adjustVariant.stock} → ${data.stockAfter}`,
+        variant: "success",
+      });
+      setAdjustVariant(null);
+      setAdjustValue("");
+      setAdjustReason("");
+      await loadMovements();
+    } catch (err: unknown) {
+      showToast({
+        title: "Error al ajustar el stock",
+        description: err instanceof Error ? err.message : undefined,
+        variant: "error",
+      });
+    } finally {
+      setAdjustSaving(false);
+    }
   };
 
   if (loading) {
@@ -357,13 +435,18 @@ export default function AdminInventarioPage() {
                           {v.minStock}
                         </td>
                         <td className="py-2 text-right">
-                          <Button
-                            size="xs"
-                            variant="ghost"
-                            onClick={() => viewVariantMovements(v.id)}
-                          >
-                            <History className="h-3.5 w-3.5" aria-hidden="true" /> Movimientos
-                          </Button>
+                          <div className="flex justify-end gap-1">
+                            <Button size="xs" variant="outline" onClick={() => openAdjust(v)}>
+                              <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" /> Ajustar
+                            </Button>
+                            <Button
+                              size="xs"
+                              variant="ghost"
+                              onClick={() => viewVariantMovements(v.id)}
+                            >
+                              <History className="h-3.5 w-3.5" aria-hidden="true" /> Movimientos
+                            </Button>
+                          </div>
                         </td>
                       </tr>
                     );
@@ -521,6 +604,86 @@ export default function AdminInventarioPage() {
           </CardContent>
         </Card>
       </div>
+
+      {adjustVariant && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-foreground/40 p-4">
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="adjust-stock-title"
+            className="w-full max-w-md rounded-xl border border-border bg-background p-5 shadow-xl"
+          >
+            <div className="mb-4 flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <h2 id="adjust-stock-title" className="text-lg font-semibold">
+                  Ajustar stock
+                </h2>
+                <p className="truncate text-sm text-muted-foreground">
+                  {adjustVariant.product.name} — {adjustVariant.name}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={closeAdjust}
+                disabled={adjustSaving}
+                className="rounded-lg p-1 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-50"
+                aria-label="Cerrar"
+              >
+                <X className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </div>
+
+            <form onSubmit={handleAdjustStock} className="space-y-4">
+              <div className="flex items-center justify-between rounded-lg border border-border bg-muted/40 px-3 py-2 text-sm">
+                <span className="text-muted-foreground">Stock actual</span>
+                <span className="font-semibold tabular-nums">{adjustVariant.stock}</span>
+              </div>
+              <div>
+                <label htmlFor="adjust-stock-value" className="mb-1 block text-sm font-medium">
+                  Stock final real
+                </label>
+                <Input
+                  id="adjust-stock-value"
+                  autoFocus
+                  type="number"
+                  min={0}
+                  step={1}
+                  value={adjustValue}
+                  onChange={(e) => setAdjustValue(e.target.value)}
+                  required
+                />
+              </div>
+              <div>
+                <label htmlFor="adjust-stock-reason" className="mb-1 block text-sm font-medium">
+                  Motivo
+                </label>
+                <Input
+                  id="adjust-stock-reason"
+                  value={adjustReason}
+                  onChange={(e) => setAdjustReason(e.target.value)}
+                  placeholder="Ej. Corrección de stock inicial"
+                />
+              </div>
+              <p className="text-xs text-muted-foreground">
+                Se registrará un movimiento de tipo ajuste en el historial de inventario.
+              </p>
+              <div className="flex justify-end gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={closeAdjust}
+                  disabled={adjustSaving}
+                >
+                  Cancelar
+                </Button>
+                <Button type="submit" disabled={adjustSaving}>
+                  {adjustSaving ? "Guardando..." : "Guardar ajuste"}
+                </Button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </AdminPageContainer>
   );
 }
