@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import Image from "next/image";
-import { ShoppingCart, User, Menu, X } from "lucide-react";
+import { ShoppingCart, User, Menu, X, Sparkles } from "lucide-react";
 import { useState, useEffect } from "react";
 import { cn } from "@/lib/utils";
 import { cloudinary, IMG } from "@/lib/cdn";
@@ -19,12 +19,19 @@ const NAV_ITEMS = [
   { label: "Nosotros", href: "/nosotros" },
 ];
 
+const ANNOUNCEMENTS = [
+  "Belleza con brillo propio: maquillaje, skincare y cuidado capilar",
+  "Asesoría personalizada por WhatsApp para encontrar tu look ideal",
+  "Descubre nuestras marcas aliadas en un solo lugar",
+];
+
 const ICON_BUTTON =
-  "inline-flex h-11 w-11 items-center justify-center rounded-lg text-muted-foreground transition-colors duration-200 hover:bg-primary-lighter/30 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2";
+  "inline-flex h-11 w-11 items-center justify-center rounded-lg text-primary-deep transition-colors duration-200 hover:bg-white/60 hover:text-primary-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-primary-lighter";
 
 export function Header() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
+  const [announcementIndex, setAnnouncementIndex] = useState(0);
   const mounted = useMounted();
   const itemCount = useCart((s) => s.items.reduce((sum, i) => sum + i.quantity, 0));
 
@@ -32,6 +39,14 @@ export function Header() {
     const handleScroll = () => setScrolled(window.scrollY > 20);
     window.addEventListener("scroll", handleScroll, { passive: true });
     return () => window.removeEventListener("scroll", handleScroll);
+  }, []);
+
+  useEffect(() => {
+    const timer = setInterval(
+      () => setAnnouncementIndex((i) => (i + 1) % ANNOUNCEMENTS.length),
+      5000
+    );
+    return () => clearInterval(timer);
   }, []);
 
   useEffect(() => {
@@ -43,59 +58,61 @@ export function Header() {
 
   return (
     <>
+      {/* Barra de anuncios */}
+      <div className="bg-primary text-primary-foreground">
+        <div className="container mx-auto px-4 lg:px-6">
+          <div className="flex h-9 items-center justify-center gap-2 text-center">
+            <Sparkles
+              className="h-3.5 w-3.5 shrink-0 text-primary-foreground/80"
+              aria-hidden="true"
+            />
+            <p className="truncate text-[11px] font-medium tracking-wide sm:text-xs">
+              {ANNOUNCEMENTS[announcementIndex]}
+            </p>
+          </div>
+        </div>
+      </div>
+
       <header
         className={cn(
           "sticky top-0 z-40 w-full transition-all duration-300",
           scrolled
-            ? "bg-white/95 backdrop-blur supports-[backdrop-filter]:bg-white/90 border-b border-primary-lighter/50"
-            : "bg-white border-b border-border/70"
+            ? "bg-primary-lighter/95 shadow-[0_2px_16px_rgba(190,24,93,0.08)] backdrop-blur supports-[backdrop-filter]:bg-primary-lighter/90"
+            : "bg-primary-lighter"
         )}
       >
         <div className="container mx-auto px-4 lg:px-6">
-          <div className="flex h-16 lg:h-20 items-center justify-between gap-2 lg:gap-4">
-            {/* Menu móvil */}
-            <button
-              type="button"
-              className={cn(ICON_BUTTON, "lg:hidden -ml-2")}
-              onClick={() => setMobileMenuOpen(true)}
-              aria-label="Abrir menú"
-              aria-expanded={mobileMenuOpen}
-              aria-controls="menu-movil"
-            >
-              <Menu className="h-6 w-6" aria-hidden="true" />
-            </button>
+          {/* Fila superior: logo centrado */}
+          <div className="grid h-16 grid-cols-[1fr_auto_1fr] items-center lg:h-20">
+            <div className="justify-self-start">
+              <button
+                type="button"
+                className={cn(ICON_BUTTON, "-ml-2 lg:hidden")}
+                onClick={() => setMobileMenuOpen(true)}
+                aria-label="Abrir menú"
+                aria-expanded={mobileMenuOpen}
+                aria-controls="menu-movil"
+              >
+                <Menu className="h-6 w-6" aria-hidden="true" />
+              </button>
+            </div>
 
-            {/* Logo */}
             <Link
               href="/"
-              className="flex shrink-0 items-center"
+              className="flex shrink-0 items-center justify-self-center"
               aria-label="Espléndida — Inicio"
             >
               <Image
                 src={cloudinary(IMG.logo)}
                 alt="Espléndida Makeup"
-                width={150}
-                height={50}
+                width={200}
+                height={67}
                 priority
-                className="h-auto w-auto max-w-[110px] lg:max-w-[140px]"
+                className="h-auto w-auto max-w-[150px] lg:max-w-[190px]"
               />
             </Link>
 
-            {/* Navegación desktop */}
-            <nav className="hidden lg:flex items-center gap-0.5" aria-label="Navegación principal">
-              {NAV_ITEMS.map((item) => (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  className="relative px-3 xl:px-4 py-2 text-sm font-medium text-muted-foreground transition-colors duration-200 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 after:content-[''] after:absolute after:bottom-0 after:left-1/2 after:-translate-x-1/2 after:h-0.5 after:w-0 after:bg-primary after:transition-all after:duration-200 hover:after:w-full hover:text-primary"
-                >
-                  {item.label}
-                </Link>
-              ))}
-            </nav>
-
-            {/* Acciones */}
-            <div className="flex items-center gap-0.5 sm:gap-1">
+            <div className="flex items-center justify-self-end gap-0.5 sm:gap-1">
               <Link
                 href="/contacto"
                 className={cn(ICON_BUTTON, "hidden lg:inline-flex")}
@@ -117,6 +134,22 @@ export function Header() {
               </Link>
             </div>
           </div>
+
+          {/* Navegación desktop */}
+          <nav
+            className="hidden items-center justify-center gap-0.5 border-t border-primary-dark/10 py-0.5 lg:flex"
+            aria-label="Navegación principal"
+          >
+            {NAV_ITEMS.map((item) => (
+              <Link
+                key={item.href}
+                href={item.href}
+                className="relative whitespace-nowrap px-3 py-2.5 text-sm font-medium text-foreground/75 transition-colors duration-200 after:absolute after:bottom-0 after:left-1/2 after:h-0.5 after:w-0 after:-translate-x-1/2 after:bg-primary-deep after:transition-all after:duration-200 hover:text-primary-deep hover:after:w-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-primary-lighter xl:px-4"
+              >
+                {item.label}
+              </Link>
+            ))}
+          </nav>
         </div>
       </header>
 
@@ -139,9 +172,9 @@ export function Header() {
               <Image
                 src={cloudinary(IMG.logo)}
                 alt="Espléndida Makeup"
-                width={130}
-                height={44}
-                className="h-auto w-auto max-w-[110px]"
+                width={150}
+                height={50}
+                className="h-auto w-auto max-w-[130px]"
               />
               <button
                 type="button"

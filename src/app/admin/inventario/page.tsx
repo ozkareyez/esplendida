@@ -10,6 +10,7 @@ import {
   RefreshCw,
   Search,
   SlidersHorizontal,
+  Tags,
   TrendingUp,
   X,
 } from "lucide-react";
@@ -191,6 +192,20 @@ export default function AdminInventarioPage() {
     return { skus: variants.length, units, value, low };
   }, [variants]);
 
+  const categoryStats = useMemo(() => {
+    const map = new Map<string, { skus: number; units: number }>();
+    for (const v of variants) {
+      const name = v.product.category.name;
+      const current = map.get(name) ?? { skus: 0, units: 0 };
+      current.skus += 1;
+      current.units += v.stock;
+      map.set(name, current);
+    }
+    return Array.from(map, ([name, data]) => ({ name, ...data })).sort(
+      (a, b) => b.skus - a.skus || a.name.localeCompare(b.name)
+    );
+  }, [variants]);
+
   const focusVariant = focusVariantId
     ? variants.find((v) => v.id === focusVariantId)
     : undefined;
@@ -355,6 +370,48 @@ export default function AdminInventarioPage() {
           <p className="text-xs text-muted-foreground">En o bajo el mínimo</p>
         </div>
       </div>
+
+      {/* SKU por categoría */}
+      <Card className="mb-6">
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Tags className="h-4 w-4" aria-hidden="true" /> SKU por categoría
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          {categoryStats.length === 0 ? (
+            <EmptyState
+              icon={Tags}
+              title="Sin categorías"
+              description="No hay variantes registradas en el inventario."
+            />
+          ) : (
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
+              {categoryStats.map((c) => (
+                <div
+                  key={c.name}
+                  className="rounded-lg border border-border bg-muted/30 p-3"
+                >
+                  <div className="flex items-baseline justify-between gap-2">
+                    <span className="truncate text-sm font-medium text-foreground">
+                      {c.name}
+                    </span>
+                    <span className="shrink-0 text-lg font-semibold tabular-nums">
+                      {c.skus}{" "}
+                      <span className="text-xs font-normal text-muted-foreground">
+                        SKU
+                      </span>
+                    </span>
+                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    {c.units} {c.units === 1 ? "unidad" : "unidades"} en stock
+                  </p>
+                </div>
+              ))}
+            </div>
+          )}
+        </CardContent>
+      </Card>
 
       {/* Consulta de stock */}
       <Card className="mb-6">
