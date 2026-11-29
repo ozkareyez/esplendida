@@ -19,9 +19,13 @@ import {
   ChevronRight,
   Pause,
   Play,
+  Music,
+  VolumeX,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { cloudinary, IMG } from "@/lib/cdn";
+import { SatinRibbon } from "@/components/satin-ribbon";
+import { navidadActiva } from "@/lib/navidad";
 
 type Slide = {
   src: string;
@@ -33,7 +37,20 @@ type Slide = {
   cta: string;
 };
 
-const SLIDES: Slide[] = [
+const CHRISTMAS_SRC = cloudinary(IMG.landing.heroNavidad);
+
+const CHRISTMAS_SLIDE: Slide = {
+  src: CHRISTMAS_SRC,
+  eyebrow: "Edición navideña",
+  title: "Regala",
+  highlight: "brillo",
+  description:
+    "Sets y favoritos para regalar esta temporada. Listos para sorprender a quien más quieres.",
+  href: "/tienda",
+  cta: "Ver regalos",
+};
+
+const BASE_SLIDES: Slide[] = [
   {
     src: cloudinary(IMG.landing.hero),
     eyebrow: "Nueva colección",
@@ -74,6 +91,8 @@ const SLIDES: Slide[] = [
   },
 ];
 
+const SLIDES = navidadActiva() ? [CHRISTMAS_SLIDE, ...BASE_SLIDES] : BASE_SLIDES;
+
 const TRUST = [
   { icon: ShieldCheck, label: "Pago seguro" },
   { icon: Truck, label: "Envío rápido" },
@@ -104,12 +123,33 @@ export function Hero() {
   const [userPaused, setUserPaused] = useState(false);
   const [interacting, setInteracting] = useState(false);
   const [explicitPlaying, setExplicitPlaying] = useState(false);
+  const [musicOn, setMusicOn] = useState(false);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
   const touchStartX = useRef<number | null>(null);
   /** El usuario pidió reproducir; el hover/foco no debe volver a pausar. */
   const explicitPlay = useRef(false);
   const reducedMotion = usePrefersReducedMotion();
 
-  const paused = reducedMotion || userPaused || (interacting && !explicitPlaying);
+  const isChristmasSlide = SLIDES[index].src === CHRISTMAS_SRC;
+  const paused =
+    reducedMotion || userPaused || (interacting && !explicitPlaying) || (musicOn && isChristmasSlide);
+
+  const getAudio = useCallback(() => {
+    if (!audioRef.current) {
+      const audio = new Audio("/navidad.mp3");
+      audio.preload = "none";
+      audio.volume = 0.55;
+      audioRef.current = audio;
+    }
+    return audioRef.current;
+  }, []);
+
+  const stopMusic = useCallback(() => {
+    const audio = audioRef.current;
+    if (!audio) return;
+    audio.pause();
+    audio.currentTime = 0;
+  }, []);
 
   const goTo = useCallback((next: number) => {
     setIndex(((next % SLIDES.length) + SLIDES.length) % SLIDES.length);
@@ -132,6 +172,22 @@ export function Hero() {
     return () => window.clearInterval(id);
   }, [paused, index]);
 
+  useEffect(() => {
+    if (!isChristmasSlide || !musicOn) stopMusic();
+  }, [isChristmasSlide, musicOn, stopMusic]);
+
+  useEffect(
+    () => () => {
+      const audio = audioRef.current;
+      if (audio) {
+        audio.pause();
+        audio.removeAttribute("src");
+        audio.load();
+      }
+    },
+    []
+  );
+
   const releaseInteraction = () => {
     explicitPlay.current = false;
     setExplicitPlaying(false);
@@ -146,6 +202,17 @@ export function Hero() {
     } else {
       setUserPaused(true);
     }
+  };
+
+  const toggleMusic = () => {
+    if (musicOn) {
+      setMusicOn(false);
+      stopMusic();
+      return;
+    }
+    const audio = getAudio();
+    audio.currentTime = 0;
+    void audio.play().then(() => setMusicOn(true)).catch(() => setMusicOn(false));
   };
 
   const onKeyDown = (event: React.KeyboardEvent) => {
@@ -187,10 +254,12 @@ export function Hero() {
         if (Math.abs(delta) > SWIPE_THRESHOLD) step(delta < 0 ? 1 : -1);
       }}
     >
-      {/* Diapositivas. En móvil es un bloque propio con altura fija (la imagen
-          no se tapa con texto); en desktop se comporta como capa absoluta de
-          fondo, igual que siempre. */}
-      <div className="relative h-[52svh] w-full shrink-0 lg:absolute lg:inset-0 lg:h-auto">
+      {navidadActiva() && <SatinRibbon />}
+
+      {/* Diapositivas. En móvil es un bloque propio con proporción 3:2 (la
+          imagen no se tapa con texto); en desktop se comporta como capa
+          absoluta de fondo, igual que siempre. */}
+      <div className="relative aspect-[3/2] w-full shrink-0 lg:absolute lg:inset-0 lg:aspect-auto lg:h-auto">
         {SLIDES.map((slide, i) => (
           <div
             key={slide.src}
@@ -287,6 +356,28 @@ export function Hero() {
               <Pause className="h-4 w-4" aria-hidden="true" />
             )}
           </button>
+
+          {isChristmasSlide && (
+            <button
+              type="button"
+              onClick={toggleMusic}
+              aria-label={musicOn ? "Silenciar música" : "Activar música"}
+              aria-pressed={musicOn}
+              className={cn(
+                "ml-1 inline-flex h-11 items-center gap-1.5 rounded-full px-2.5 text-white/85 transition-colors duration-200 hover:bg-white/15 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white",
+                musicOn && "bg-accent/20 text-accent"
+              )}
+            >
+              {musicOn ? (
+                <VolumeX className="h-4 w-4" aria-hidden="true" />
+              ) : (
+                <Music className="h-4 w-4" aria-hidden="true" />
+              )}
+              <span className="hidden text-xs font-medium sm:inline">
+                {musicOn ? "Música activa" : "Activar música"}
+              </span>
+            </button>
+          )}
         </div>
       </div>
 

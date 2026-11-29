@@ -1,6 +1,7 @@
 import Link from "next/link";
 import Image from "next/image";
 import { ArrowRight } from "lucide-react";
+import { navidadActiva } from "@/lib/navidad";
 
 interface CategoryCard {
   id: string;
@@ -28,6 +29,7 @@ async function getCategories(): Promise<CategoryCard[]> {
 }
 
 export async function CategoriesGrid() {
+  const navidad = navidadActiva();
   const categories = await getCategories();
 
   if (categories.length === 0) return null;
@@ -37,14 +39,29 @@ export async function CategoriesGrid() {
       <div className="container mx-auto px-4 lg:px-6">
         {/* Encabezado de sección */}
         <div className="mx-auto mb-12 max-w-2xl text-center lg:mb-16">
-          <p className="text-caption mb-3 text-primary animate-fade-in">Categorías</p>
-          <h2 className="text-h2 animate-fade-in stagger-1">
-            Encuentra lo que{" "}
-            <span className="text-primary">necesitas</span>
-          </h2>
-          <p className="text-body mt-4 text-muted-foreground animate-fade-in stagger-2">
-            Seleccionamos cuidadosamente cada producto para tu rutina de belleza
-          </p>
+          {navidad ? (
+            <>
+              <p className="text-caption mb-3 text-primary animate-fade-in">Regalos de temporada</p>
+              <h2 className="text-h2 animate-fade-in stagger-1">
+                Encuentra el regalo{" "}
+                <span className="text-primary">ideal</span>
+              </h2>
+              <p className="text-body mt-4 text-muted-foreground animate-fade-in stagger-2">
+                Maquillaje, skincare y cuidado capilar para consentir a quien más quieres
+              </p>
+            </>
+          ) : (
+            <>
+              <p className="text-caption mb-3 text-primary animate-fade-in">Categorías</p>
+              <h2 className="text-h2 animate-fade-in stagger-1">
+                Encuentra lo que{" "}
+                <span className="text-primary">necesitas</span>
+              </h2>
+              <p className="text-body mt-4 text-muted-foreground animate-fade-in stagger-2">
+                Seleccionamos cuidadosamente cada producto para tu rutina de belleza
+              </p>
+            </>
+          )}
         </div>
 
         {/* Retícula — DESIGN.md §26 */}

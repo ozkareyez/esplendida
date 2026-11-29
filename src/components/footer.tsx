@@ -8,6 +8,7 @@ import {
   WhatsAppIcon,
 } from "@/components/social-icons";
 import { SOCIAL_PROFILES, WHATSAPP_NUMBER } from "@/lib/negocio";
+import { navidadActiva } from "@/lib/navidad";
 
 const COLUMNS = [
   {
@@ -52,6 +53,7 @@ const SOCIAL_CHIP_BASE =
 
 export function Footer() {
   const currentYear = new Date().getFullYear();
+  const navidad = navidadActiva();
 
   return (
     <footer className="relative overflow-hidden bg-primary-lighter text-foreground">
@@ -127,7 +129,7 @@ export function Footer() {
             © {currentYear} Espléndida Makeup. Todos los derechos reservados.
           </p>
           <p className="text-body-sm text-foreground/55">
-            Hecho con cariño en Colombia
+            {navidad ? "Feliz diciembre · Hecho con cariño en Colombia" : "Hecho con cariño en Colombia"}
           </p>
         </div>
       </div>
