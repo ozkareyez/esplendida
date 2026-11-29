@@ -24,7 +24,6 @@ export const IMG = {
     hero2: "esplendor/landing/hero-2",
     hero3: "esplendor/landing/hero-3",
     hero4: "esplendor/landing/hero-4",
-    heroNavidad: "esplendor/landing/hero-navidad-2026",
     makeup: "esplendor/landing/makeup",
     skincare: "esplendor/landing/skincare",
     hair: "esplendor/landing/hair",

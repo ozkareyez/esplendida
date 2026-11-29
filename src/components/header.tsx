@@ -8,7 +8,6 @@ import { cn } from "@/lib/utils";
 import { cloudinary, IMG } from "@/lib/cdn";
 import { useCart } from "@/hooks/use-cart";
 import { useMounted } from "@/hooks/use-mounted";
-import { navidadActiva } from "@/lib/navidad";
 
 const NAV_ITEMS = [
   { label: "Tienda", href: "/tienda" },
@@ -20,8 +19,6 @@ const NAV_ITEMS = [
   { label: "Nosotros", href: "/nosotros" },
 ];
 
-const CHRISTMAS_ANNOUNCEMENT = "Pedidos hasta el 20 de diciembre llegan a tiempo";
-
 const ANNOUNCEMENTS = [
   "Belleza con brillo propio: maquillaje, skincare y cuidado capilar",
   "Asesoría personalizada por WhatsApp para encontrar tu look ideal",
@@ -32,8 +29,6 @@ const ICON_BUTTON =
   "inline-flex h-11 w-11 items-center justify-center rounded-lg text-primary-deep transition-colors duration-200 hover:bg-white/60 hover:text-primary-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-primary-lighter";
 
 export function Header() {
-  const navidad = navidadActiva();
-  const announcements = navidad ? [CHRISTMAS_ANNOUNCEMENT, ...ANNOUNCEMENTS] : ANNOUNCEMENTS;
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const [announcementIndex, setAnnouncementIndex] = useState(0);
@@ -48,11 +43,11 @@ export function Header() {
 
   useEffect(() => {
     const timer = setInterval(
-      () => setAnnouncementIndex((i) => (i + 1) % announcements.length),
+      () => setAnnouncementIndex((i) => (i + 1) % ANNOUNCEMENTS.length),
       5000
     );
     return () => clearInterval(timer);
-  }, [announcements.length]);
+  }, []);
 
   useEffect(() => {
     document.body.style.overflow = mobileMenuOpen ? "hidden" : "";
@@ -64,23 +59,15 @@ export function Header() {
   return (
     <>
       {/* Barra de anuncios */}
-      <div
-        className={cn(
-          "text-primary-foreground",
-          navidad ? "bg-primary-deep" : "bg-primary"
-        )}
-      >
+      <div className="bg-primary text-primary-foreground">
         <div className="container mx-auto px-4 lg:px-6">
           <div className="flex h-9 items-center justify-center gap-2 text-center">
             <Sparkles
-              className={cn(
-                "h-3.5 w-3.5 shrink-0",
-                navidad ? "text-accent" : "text-primary-foreground/80"
-              )}
+              className="h-3.5 w-3.5 shrink-0 text-primary-foreground/80"
               aria-hidden="true"
             />
             <p className="truncate text-[11px] font-medium tracking-wide sm:text-xs">
-              {announcements[announcementIndex % announcements.length]}
+              {ANNOUNCEMENTS[announcementIndex]}
             </p>
           </div>
         </div>
