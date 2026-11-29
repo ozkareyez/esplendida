@@ -1,6 +1,15 @@
 import { NextRequest, NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
-import { requireAdminApi } from "@/lib/auth-guard";
+import { revalidatePath } from "next/cache";
+import { getSession, requireAdminApi } from "@/lib/auth-guard";
+import { applyStockMovement } from "@/lib/inventory";
+import { parseTones, ToneValidationError, uniqueVariantSku } from "@/lib/variants";
+
+function revalidateProduct(slug: string) {
+  revalidatePath(`/producto/${slug}`);
+  revalidatePath("/tienda");
+  revalidatePath("/");
+}
 
 export async function GET() {
   try {
@@ -14,8 +23,18 @@ export async function GET() {
         category: { select: { name: true, slug: true } },
         variants: {
           orderBy: { createdAt: "asc" },
-          take: 1,
-          select: { sku: true, barcode: true, stock: true, minStock: true },
+          select: {
+            id: true,
+            sku: true,
+            name: true,
+            price: true,
+            barcode: true,
+            stock: true,
+            minStock: true,
+            colorName: true,
+            colorHex: true,
+            imageUrl: true,
+          },
         },
       },
     });
@@ -39,6 +58,16 @@ export async function GET() {
           barcode: v?.barcode ?? "",
           stock: v?.stock ?? 0,
           minStock: v?.minStock ?? 0,
+          tones: p.variants
+            .filter((variant) => variant.colorHex)
+            .map((variant) => ({
+              id: variant.id,
+              name: variant.colorName ?? variant.name,
+              colorHex: variant.colorHex,
+              imageUrl: variant.imageUrl ?? "",
+              price: Number(variant.price),
+              stock: variant.stock,
+            })),
         };
       })
     );
@@ -53,28 +82,39 @@ export async function POST(req: NextRequest) {
     const denied = await requireAdminApi();
     if (denied) return denied;
     const { prisma } = await import("@/lib/prisma");
+    const session = await getSession();
     const body = await req.json();
-    const { name, slug, description, price, images, active, featured, brandId, categoryId, barcode } = body;
+    const { name, slug, description, price, images, active, featured, brandId, categoryId, barcode } =
+      body;
 
     if (!name || !slug || !brandId || !categoryId || price === undefined || price === null) {
       return NextResponse.json({ error: "Faltan campos obligatorios" }, { status: 400 });
     }
 
+    let tones;
+    try {
+      tones = parseTones(body.tones);
+    } catch (error) {
+      return NextResponse.json(
+        { error: error instanceof ToneValidationError ? error.message : "Tonos inválidos" },
+        { status: 400 }
+      );
+    }
+
     if (barcode && typeof barcode === "string") {
-      const { prisma: prismaCheck } = await import("@/lib/prisma");
-      const exists = await prismaCheck.productVariant.findUnique({ where: { barcode: barcode.trim() } });
+      const exists = await prisma.productVariant.findUnique({ where: { barcode: barcode.trim() } });
       if (exists) {
         return NextResponse.json({ error: "El código de barras ya existe" }, { status: 400 });
       }
     }
 
-    const product = await prisma.$transaction(async (tx) => {
+    const result = await prisma.$transaction(async (tx) => {
       const created = await tx.product.create({
         data: {
           name,
           slug,
           description: description || null,
-          price: Number(price),
+          price: tones.length ? Math.min(...tones.map((t) => t.price)) : Number(price),
           images: Array.isArray(images) ? images : [],
           active: Boolean(active),
           featured: Boolean(featured),
@@ -87,41 +127,79 @@ export async function POST(req: NextRequest) {
         },
       });
 
-      const baseSku = `${created.slug}-unico`;
-      const skuTaken = await tx.productVariant.findUnique({ where: { sku: baseSku } });
-      const variant = await tx.productVariant.create({
-        data: {
-          productId: created.id,
-          sku: skuTaken ? `${baseSku}-${created.id.slice(0, 8)}` : baseSku,
-          barcode: typeof body.barcode === "string" && body.barcode.trim() ? body.barcode.trim() : null,
-          name: "Único",
-          price: Number(price),
-          stock: Number(body.stock) || 0,
-          minStock: Number(body.minStock) || 0,
-        },
+      let firstVariantId = "";
+      if (tones.length > 0) {
+        for (const [index, tone] of tones.entries()) {
+          const variant = await tx.productVariant.create({
+            data: {
+              productId: created.id,
+              sku: await uniqueVariantSku(tx, created.slug, tone.name),
+              barcode: index === 0 && typeof barcode === "string" && barcode.trim() ? barcode.trim() : null,
+              name: tone.name,
+              colorName: tone.colorName,
+              colorHex: tone.colorHex,
+              imageUrl: tone.imageUrl,
+              price: tone.price,
+              stock: 0,
+              minStock: index === 0 ? Number(body.minStock) || 0 : 0,
+            },
+          });
+          if (index === 0) firstVariantId = variant.id;
+          if (tone.stock > 0) {
+            await applyStockMovement(tx, {
+              variantId: variant.id,
+              type: "ENTRADA",
+              delta: tone.stock,
+              motivo: "Stock inicial del tono",
+              createdById: session?.user.id ?? null,
+            });
+          }
+        }
+      } else {
+        const baseSku = `${created.slug}-unico`;
+        const skuTaken = await tx.productVariant.findUnique({ where: { sku: baseSku } });
+        const variant = await tx.productVariant.create({
+          data: {
+            productId: created.id,
+            sku: skuTaken ? `${baseSku}-${created.id.slice(0, 8)}` : baseSku,
+            barcode: typeof barcode === "string" && barcode.trim() ? barcode.trim() : null,
+            name: "Único",
+            price: Number(price),
+            stock: Number(body.stock) || 0,
+            minStock: Number(body.minStock) || 0,
+          },
+        });
+        firstVariantId = variant.id;
+      }
+
+      const firstVariant = await tx.productVariant.findUnique({
+        where: { id: firstVariantId },
+        select: { sku: true, barcode: true, stock: true, minStock: true },
       });
 
-      return { product: created, variant };
+      return { product: created, variant: firstVariant };
     });
+
+    revalidateProduct(result.product.slug);
 
     return NextResponse.json(
       {
-        id: product.product.id,
-        name: product.product.name,
-        slug: product.product.slug,
-        description: product.product.description,
-        price: Number(product.product.price),
-        images: product.product.images,
-        active: product.product.active,
-        featured: product.product.featured,
-        brand: product.product.brand,
-        category: product.product.category,
-        brandId: product.product.brandId,
-        categoryId: product.product.categoryId,
-        sku: product.variant.sku,
-        barcode: product.variant.barcode ?? "",
-        stock: product.variant.stock,
-        minStock: product.variant.minStock,
+        id: result.product.id,
+        name: result.product.name,
+        slug: result.product.slug,
+        description: result.product.description,
+        price: Number(result.product.price),
+        images: result.product.images,
+        active: result.product.active,
+        featured: result.product.featured,
+        brand: result.product.brand,
+        category: result.product.category,
+        brandId: result.product.brandId,
+        categoryId: result.product.categoryId,
+        sku: result.variant?.sku ?? "",
+        barcode: result.variant?.barcode ?? "",
+        stock: result.variant?.stock ?? 0,
+        minStock: result.variant?.minStock ?? 0,
       },
       { status: 201 }
     );

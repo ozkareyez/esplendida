@@ -12,6 +12,8 @@ interface CartItem {
   price: number;
   image: string;
   brand: string;
+  colorName?: string | null;
+  color?: string | null;
   quantity: number;
 }
 

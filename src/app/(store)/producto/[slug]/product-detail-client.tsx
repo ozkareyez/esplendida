@@ -17,7 +17,16 @@ export interface ProductDetail {
   images: string[];
   brand: { name: string; slug: string };
   category: { name: string; slug: string };
-  variants: { id: string; sku: string; name: string; price: number; stock: number }[];
+  variants: {
+    id: string;
+    sku: string;
+    name: string;
+    price: number;
+    stock: number;
+    colorName: string | null;
+    colorHex: string | null;
+    imageUrl: string | null;
+  }[];
 }
 
 interface Props {
@@ -33,31 +42,38 @@ const BENEFITS = [
 export function ProductDetailClient({ initialProduct }: Props) {
   const product = initialProduct;
   const addItem = useCart((s) => s.addItem);
+  const toneVariants = product.variants.filter((v) => v.colorHex);
+  const hasTones = toneVariants.length > 0;
+  const visibleVariants = hasTones ? toneVariants : product.variants;
+
   const [selectedImage, setSelectedImage] = useState(0);
   const [quantity, setQuantity] = useState(1);
   const [selectedVariant, setSelectedVariant] = useState<string | null>(
-    product.variants[0]?.id ?? null
+    visibleVariants[0]?.id ?? null
   );
   const [zoomed, setZoomed] = useState(false);
   const [added, setAdded] = useState(false);
 
-  const variant = product.variants.find((v) => v.id === selectedVariant) ?? null;
+  const variant = visibleVariants.find((v) => v.id === selectedVariant) ?? null;
   const price = variant ? variant.price : product.price;
-  const maxStock = variant ? variant.stock : product.variants[0]?.stock ?? 0;
+  const maxStock = variant ? variant.stock : visibleVariants[0]?.stock ?? 0;
   const soldOut = maxStock === 0;
   const freeShipping = price >= 150_000;
 
   const handleAddToCart = () => {
     const key = variant ? variant.id : product.id;
+    const toneName = variant?.colorName ?? (hasTones ? variant?.name : null) ?? null;
     addItem(
       {
         id: key,
         variantId: variant?.id ?? null,
-        name: variant ? `${product.name} — ${variant.name}` : product.name,
+        name: toneName ? `${product.name} — ${toneName}` : product.name,
         slug: product.slug,
         price,
-        image: product.images[0] || "",
+        image: variant?.imageUrl || product.images[0] || "",
         brand: product.brand.name,
+        colorName: toneName,
+        color: variant?.colorHex ?? null,
       },
       quantity
     );
@@ -119,16 +135,26 @@ export function ProductDetailClient({ initialProduct }: Props) {
             aria-label={zoomed ? "Alejar imagen" : "Ampliar imagen"}
           >
             <Image
-              src={product.images[selectedImage] || cloudinary(IMG.landing.makeup)}
-              alt={product.name}
+              src={variant?.imageUrl || product.images[selectedImage] || cloudinary(IMG.landing.makeup)}
+              alt={variant?.colorName ? `${product.name}, tono ${variant.colorName}` : product.name}
               fill
               className="object-cover"
               priority
               sizes="(max-width: 1024px) 100vw, 50vw"
             />
+            {hasTones && variant && (
+              <span className="absolute bottom-3 left-3 inline-flex items-center gap-2 rounded-full bg-background/90 px-3 py-1.5 text-body-sm font-semibold shadow-sm backdrop-blur">
+                <span
+                  className="h-3.5 w-3.5 rounded-full ring-1 ring-foreground/20"
+                  style={{ backgroundColor: variant.colorHex ?? undefined }}
+                  aria-hidden="true"
+                />
+                {variant.colorName ?? variant.name}
+              </span>
+            )}
           </div>
 
-          {product.images.length > 1 && (
+          {!hasTones && product.images.length > 1 && (
             <div className="mt-3 grid grid-cols-5 gap-2 sm:gap-3">
               {product.images.map((img, i) => (
                 <button
@@ -184,7 +210,52 @@ export function ProductDetailClient({ initialProduct }: Props) {
             </div>
           )}
 
-          {product.variants.length > 1 && (
+          {hasTones ? (
+            <fieldset className="mt-6 border-t border-border pt-6">
+              <legend className="mb-3 text-body font-semibold">Selecciona el tono</legend>
+              <div className="flex flex-wrap items-center gap-3">
+                {toneVariants.map((option) => {
+                  const active = option.id === selectedVariant;
+                  const label = option.colorName ?? option.name;
+                  return (
+                    <button
+                      key={option.id}
+                      type="button"
+                      onClick={() => {
+                        setSelectedVariant(option.id);
+                        setQuantity(1);
+                        setZoomed(false);
+                      }}
+                      aria-pressed={active}
+                      aria-label={`Tono ${label}`}
+                      title={label}
+                      className={`relative h-11 w-11 rounded-full border-2 transition-transform duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 ${
+                        active
+                          ? "scale-110 border-primary ring-2 ring-primary/30"
+                          : "border-border hover:scale-105 hover:border-primary/60"
+                      }`}
+                      style={{ backgroundColor: option.colorHex ?? "#ffffff" }}
+                    >
+                      {active && (
+                        <span
+                          className="absolute inset-0 rounded-full ring-2 ring-white/80"
+                          aria-hidden="true"
+                        />
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+              {variant && (
+                <p className="mt-3 text-body-sm text-muted-foreground">
+                  <span className="font-semibold text-foreground">
+                    {variant.colorName ?? variant.name}
+                  </span>
+                  {" · "}${variant.price.toLocaleString("es-CO")}
+                </p>
+              )}
+            </fieldset>
+          ) : product.variants.length > 1 ? (
             <fieldset className="mt-6 border-t border-border pt-6">
               <legend className="mb-3 text-body font-semibold">Elige una variante</legend>
               <div className="flex flex-wrap gap-2">
@@ -206,7 +277,7 @@ export function ProductDetailClient({ initialProduct }: Props) {
                       }`}
                     >
                       {option.name}
-                      <span className="block text-caption mt-0.5 normal-case tracking-normal">
+                      <span className="text-caption mt-0.5 block normal-case tracking-normal">
                         ${option.price.toLocaleString("es-CO")}
                       </span>
                     </button>
@@ -214,7 +285,7 @@ export function ProductDetailClient({ initialProduct }: Props) {
                 })}
               </div>
             </fieldset>
-          )}
+          ) : null}
 
           <div className="mt-6 flex flex-col gap-4 border-t border-border pt-6">
             <div className="flex items-center gap-4">

@@ -1,12 +1,15 @@
 import { NextRequest, NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
-import { requireAdminApi } from "@/lib/auth-guard";
+import { revalidatePath } from "next/cache";
+import { getSession, requireAdminApi } from "@/lib/auth-guard";
+import { parseTones, syncProductTones, ToneValidationError } from "@/lib/variants";
 
 export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
     const denied = await requireAdminApi();
     if (denied) return denied;
     const { prisma } = await import("@/lib/prisma");
+    const session = await getSession();
     const { id } = await params;
     const body = await req.json();
     const { name, slug, description, price, images, active, featured, brandId, categoryId } = body;
@@ -15,6 +18,27 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
       typeof body.barcode === "string" && body.barcode.trim() ? body.barcode.trim() : undefined;
     const minStock =
       body.minStock !== undefined && body.minStock !== null ? Number(body.minStock) : undefined;
+    const hasTonesPayload = Array.isArray(body.tones);
+
+    let tones;
+    try {
+      tones = hasTonesPayload ? parseTones(body.tones) : null;
+    } catch (error) {
+      return NextResponse.json(
+        { error: error instanceof ToneValidationError ? error.message : "Tonos inválidos" },
+        { status: 400 }
+      );
+    }
+
+    if (barcode) {
+      const existing = await prisma.productVariant.findFirst({
+        where: { barcode, NOT: { productId: id } },
+        select: { id: true },
+      });
+      if (existing) {
+        return NextResponse.json({ error: "El código de barras ya existe" }, { status: 400 });
+      }
+    }
 
     const product = await prisma.$transaction(async (tx) => {
       const updated = await tx.product.update({
@@ -23,7 +47,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
           name,
           slug,
           description: description === undefined ? undefined : description || null,
-          price: price !== undefined && price !== null ? Number(price) : undefined,
+          price: !hasTonesPayload && price !== undefined && price !== null ? Number(price) : undefined,
           images: Array.isArray(images) ? images : undefined,
           active: typeof active === "boolean" ? active : undefined,
           featured: typeof featured === "boolean" ? featured : undefined,
@@ -35,6 +59,16 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
           category: { select: { name: true, slug: true } },
         },
       });
+
+      if (tones) {
+        await syncProductTones(
+          tx,
+          { id: updated.id, slug: updated.slug },
+          tones,
+          Number(price) || 0,
+          session?.user.id ?? null
+        );
+      }
 
       if (barcode !== undefined || minStock !== undefined) {
         const first = await tx.productVariant.findFirst({
@@ -56,13 +90,27 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
       return updated;
     });
 
-    const v = (
-      await prisma.productVariant.findFirst({
-        where: { productId: id },
-        orderBy: { createdAt: "asc" },
-        select: { sku: true, barcode: true, stock: true, minStock: true },
-      })
-    ) ?? { sku: "", barcode: "", stock: 0, minStock: 0 };
+    revalidatePath(`/producto/${product.slug}`);
+    revalidatePath("/tienda");
+    revalidatePath("/");
+
+    const variants = await prisma.productVariant.findMany({
+      where: { productId: id },
+      orderBy: { createdAt: "asc" },
+      select: {
+        id: true,
+        sku: true,
+        name: true,
+        barcode: true,
+        stock: true,
+        minStock: true,
+        colorName: true,
+        colorHex: true,
+        imageUrl: true,
+        price: true,
+      },
+    });
+    const v = variants[0] ?? { sku: "", barcode: "", stock: 0, minStock: 0 };
 
     return NextResponse.json({
       id: product.id,
@@ -81,6 +129,16 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
       barcode: v.barcode ?? "",
       stock: v.stock,
       minStock: v.minStock,
+      tones: variants
+        .filter((variant) => variant.colorHex)
+        .map((variant) => ({
+          id: variant.id,
+          name: variant.colorName ?? variant.name,
+          colorHex: variant.colorHex,
+          imageUrl: variant.imageUrl ?? "",
+          price: Number(variant.price),
+          stock: variant.stock,
+        })),
     });
   } catch (error) {
     console.error("PUT /api/admin/productos/[id] error:", error);
@@ -93,22 +151,5 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
       }
     }
     return NextResponse.json({ error: "No se pudo actualizar el producto" }, { status: 500 });
-  }
-}
-
-export async function DELETE(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  try {
-    const denied = await requireAdminApi();
-    if (denied) return denied;
-    const { prisma } = await import("@/lib/prisma");
-    const { id } = await params;
-    await prisma.product.delete({ where: { id } });
-    return NextResponse.json({ success: true });
-  } catch (error) {
-    console.error("DELETE /api/admin/productos/[id] error:", error);
-    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2025") {
-      return NextResponse.json({ error: "Producto no encontrado" }, { status: 404 });
-    }
-    return NextResponse.json({ error: "No se pudo eliminar el producto" }, { status: 500 });
   }
 }

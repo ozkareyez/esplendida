@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
 import { getSession, requireAdminApi } from "@/lib/auth-guard";
+import { isValidColorHex } from "@/lib/variants";
 
 function slugify(value: string): string {
   return value
@@ -20,11 +21,21 @@ export async function POST(req: NextRequest) {
     const session = await getSession();
     const { prisma } = await import("@/lib/prisma");
     const body = await req.json();
-    const { productId, sku, name, price, stock, minStock, barcode } = body;
+    const { productId, sku, name, price, stock, minStock, barcode, colorName, colorHex, imageUrl } =
+      body;
 
     if (!productId || !name || price === undefined || price === null) {
       return NextResponse.json(
         { error: "Faltan campos obligatorios (producto, nombre, precio)" },
+        { status: 400 }
+      );
+    }
+
+    const nextColorHex =
+      typeof colorHex === "string" && colorHex.trim() ? colorHex.trim() : null;
+    if (nextColorHex && !isValidColorHex(nextColorHex)) {
+      return NextResponse.json(
+        { error: "El color del tono debe ser hexadecimal (#RRGGBB)" },
         { status: 400 }
       );
     }
@@ -66,6 +77,9 @@ export async function POST(req: NextRequest) {
           price: Number(price),
           stock: 0,
           minStock: Number(minStock) || 0,
+          colorName: typeof colorName === "string" && colorName.trim() ? colorName.trim() : nextColorHex ? name : null,
+          colorHex: nextColorHex,
+          imageUrl: typeof imageUrl === "string" && imageUrl.trim() ? imageUrl.trim() : null,
         },
       });
 
@@ -93,6 +107,9 @@ export async function POST(req: NextRequest) {
         price: Number(variant.price),
         stock: variant.stock,
         minStock: variant.minStock,
+        colorName: variant.colorName,
+        colorHex: variant.colorHex,
+        imageUrl: variant.imageUrl,
       },
       { status: 201 }
     );

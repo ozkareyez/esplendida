@@ -14,7 +14,16 @@ export async function GET(
         brand: { select: { name: true, slug: true } },
         category: { select: { name: true, slug: true } },
         variants: {
-          select: { id: true, sku: true, name: true, price: true, stock: true },
+          select: {
+            id: true,
+            sku: true,
+            name: true,
+            price: true,
+            stock: true,
+            colorName: true,
+            colorHex: true,
+            imageUrl: true,
+          },
         },
       },
     });
@@ -39,6 +48,9 @@ export async function GET(
           name: v.name,
           price: Number(v.price),
           stock: v.stock,
+          colorName: v.colorName,
+          colorHex: v.colorHex,
+          imageUrl: v.imageUrl,
         })),
       },
     }, {

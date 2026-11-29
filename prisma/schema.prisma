@@ -72,6 +72,9 @@ model ProductVariant {
   price              Decimal             @db.Decimal(10, 2)
   stock              Int                 @default(0)
   minStock           Int                 @default(0) @map("min_stock")
+  colorName          String?             @map("color_name")
+  colorHex           String?             @map("color_hex")
+  imageUrl           String?             @map("image_url")
   orderItems         OrderItem[]
   inventoryMovements InventoryMovement[]
   createdAt          DateTime            @default(now()) @map("created_at")

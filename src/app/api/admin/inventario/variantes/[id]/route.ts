@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
 import { requireAdminApi } from "@/lib/auth-guard";
+import { isValidColorHex } from "@/lib/variants";
 
 export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
@@ -10,13 +11,31 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
     const { prisma } = await import("@/lib/prisma");
     const { id } = await params;
     const body = await req.json();
-    const { sku, name, price, minStock, barcode } = body;
+    const { sku, name, price, minStock, barcode, colorName, colorHex, imageUrl } = body;
 
     const data: Prisma.ProductVariantUpdateInput = {};
     if (typeof sku === "string" && sku.trim()) data.sku = sku.trim();
     if (typeof name === "string" && name.trim()) data.name = name.trim();
     if (price !== undefined && price !== null) data.price = Number(price);
     if (minStock !== undefined && minStock !== null) data.minStock = Number(minStock);
+
+    if (colorHex !== undefined) {
+      const nextColorHex = typeof colorHex === "string" && colorHex.trim() ? colorHex.trim() : null;
+      if (nextColorHex && !isValidColorHex(nextColorHex)) {
+        return NextResponse.json(
+          { error: "El color del tono debe ser hexadecimal (#RRGGBB)" },
+          { status: 400 }
+        );
+      }
+      data.colorHex = nextColorHex;
+    }
+    if (colorName !== undefined) {
+      data.colorName =
+        typeof colorName === "string" && colorName.trim() ? colorName.trim() : null;
+    }
+    if (imageUrl !== undefined) {
+      data.imageUrl = typeof imageUrl === "string" && imageUrl.trim() ? imageUrl.trim() : null;
+    }
 
     const nextBarcode =
       typeof barcode === "string" ? barcode.trim() || null : undefined;
@@ -47,6 +66,9 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
       price: Number(variant.price),
       stock: variant.stock,
       minStock: variant.minStock,
+      colorName: variant.colorName,
+      colorHex: variant.colorHex,
+      imageUrl: variant.imageUrl,
       product: variant.product,
     });
   } catch (error) {

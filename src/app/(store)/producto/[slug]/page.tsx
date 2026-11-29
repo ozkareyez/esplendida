@@ -20,7 +20,16 @@ const getProduct = cache(async (slug: string): Promise<ProductDetail | null> => 
       brand: { select: { name: true, slug: true } },
       category: { select: { name: true, slug: true } },
       variants: {
-        select: { id: true, sku: true, name: true, price: true, stock: true },
+        select: {
+          id: true,
+          sku: true,
+          name: true,
+          price: true,
+          stock: true,
+          colorName: true,
+          colorHex: true,
+          imageUrl: true,
+        },
       },
     },
   });
@@ -42,6 +51,9 @@ const getProduct = cache(async (slug: string): Promise<ProductDetail | null> => 
       name: v.name,
       price: Number(v.price),
       stock: v.stock,
+      colorName: v.colorName,
+      colorHex: v.colorHex,
+      imageUrl: v.imageUrl,
     })),
   };
 });

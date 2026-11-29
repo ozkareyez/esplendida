@@ -6,6 +6,7 @@ import {
   Barcode,
   ImagePlus,
   Package,
+  Palette,
   Pencil,
   Plus,
   RefreshCw,
@@ -54,6 +55,20 @@ interface Product {
   barcode?: string;
   stock?: number;
   minStock?: number;
+  tones?: Tone[];
+}
+
+interface Tone {
+  id?: string;
+  name: string;
+  colorHex: string;
+  imageUrl: string;
+  price: number;
+  stock: number;
+}
+
+interface ToneForm extends Tone {
+  key: string;
 }
 
 const emptyForm = {
@@ -100,7 +115,9 @@ export default function AdminProductosPage() {
   const [error, setError] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
+  const [uploadingToneKey, setUploadingToneKey] = useState<string | null>(null);
   const [form, setForm] = useState(emptyForm);
+  const [tones, setTones] = useState<ToneForm[]>([]);
 
   const fetchData = useCallback(async () => {
     setLoading(true);
@@ -141,6 +158,7 @@ export default function AdminProductosPage() {
   const resetForm = () => {
     setEditingId(null);
     setForm({ ...emptyForm });
+    setTones([]);
   };
 
   const parseImages = (text: string) =>
@@ -148,6 +166,16 @@ export default function AdminProductosPage() {
       .split(",")
       .map((s) => s.trim())
       .filter(Boolean);
+
+  const newToneKey = () => `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  const makeTone = (price: number): ToneForm => ({
+    key: newToneKey(),
+    name: "",
+    colorHex: "#BE185D",
+    imageUrl: "",
+    price,
+    stock: 0,
+  });
 
   const startEdit = (p: Product) => {
     setEditingId(p.id);
@@ -164,7 +192,25 @@ export default function AdminProductosPage() {
       stock: p.stock ?? 0,
       minStock: p.minStock ?? 0,
     });
+    setTones(
+      (p.tones ?? []).map((tone) => ({
+        ...tone,
+        key: newToneKey(),
+        imageUrl: tone.imageUrl ?? "",
+      }))
+    );
     window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  const uploadImage = async (file: File): Promise<string> => {
+    const fd = new FormData();
+    fd.append("file", file);
+    const res = await fetch("/api/upload/cloudinary", { method: "POST", body: fd });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.url) {
+      throw new Error(data.error || "error desconocido");
+    }
+    return data.url as string;
   };
 
   const uploadFiles = async (files: File[]) => {
@@ -181,19 +227,11 @@ export default function AdminProductosPage() {
     const uploaded: string[] = [];
     const failed: string[] = [];
     for (const file of images) {
-      const fd = new FormData();
-      fd.append("file", file);
       try {
-        const res = await fetch("/api/upload/cloudinary", { method: "POST", body: fd });
-        const data = await res.json().catch(() => ({}));
-        if (res.ok && data.url) {
-          uploaded.push(data.url);
-        } else {
-          failed.push(`${file.name}: ${data.error || "error desconocido"}`);
-        }
+        uploaded.push(await uploadImage(file));
       } catch (err) {
         console.error(err);
-        failed.push(`${file.name}: error de red`);
+        failed.push(`${file.name}: ${err instanceof Error ? err.message : "error de red"}`);
       }
     }
     if (uploaded.length > 0) {
@@ -214,6 +252,32 @@ export default function AdminProductosPage() {
     setUploading(false);
   };
 
+  const uploadToneImage = async (key: string, file: File | undefined) => {
+    if (!file) return;
+    if (!file.type.startsWith("image/")) {
+      showToast({
+        title: "Archivo no válido",
+        description: "Solo se permiten imágenes para el tono.",
+        variant: "error",
+      });
+      return;
+    }
+    setUploadingToneKey(key);
+    try {
+      const url = await uploadImage(file);
+      setTones((prev) => prev.map((t) => (t.key === key ? { ...t, imageUrl: url } : t)));
+      showToast({ title: "Imagen del tono subida", variant: "success" });
+    } catch (err) {
+      showToast({
+        title: "No se pudo subir la imagen del tono",
+        description: err instanceof Error ? err.message : undefined,
+        variant: "error",
+      });
+    } finally {
+      setUploadingToneKey(null);
+    }
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
@@ -227,6 +291,19 @@ export default function AdminProductosPage() {
         confirmLabel: "Guardar sin imagen",
       });
       if (!ok) return;
+    }
+
+    if (
+      tones.some(
+        (t) => !t.name.trim() || !/^#[0-9a-fA-F]{6}$/.test(t.colorHex)
+      )
+    ) {
+      showToast({
+        title: "Revisa los tonos",
+        description: "Cada tono necesita nombre y un color hexadecimal válido (#RRGGBB).",
+        variant: "error",
+      });
+      return;
     }
 
     setSaving(true);
@@ -244,6 +321,14 @@ export default function AdminProductosPage() {
       barcode: form.barcode,
       stock: Number(form.stock),
       minStock: Number(form.minStock),
+      tones: tones.map(({ id, name, colorHex, imageUrl, price, stock }) => ({
+        id,
+        name,
+        colorHex,
+        imageUrl,
+        price,
+        stock,
+      })),
     };
 
     try {
@@ -573,6 +658,203 @@ export default function AdminProductosPage() {
               </div>
             </div>
 
+            {/* Tonos / colores */}
+            <div className="rounded-lg border border-border bg-muted/20 p-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <p className="flex items-center gap-2 text-sm font-semibold">
+                    <Palette className="h-4 w-4 text-primary" aria-hidden="true" />
+                    Tonos / colores
+                  </p>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    Solo para productos que vienen en varios tonos. Si no aplica, deja la
+                    lista vacía.
+                  </p>
+                </div>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setTones((prev) => [...prev, makeTone(form.price)])}
+                >
+                  <Plus className="h-3.5 w-3.5" aria-hidden="true" /> Agregar tono
+                </Button>
+              </div>
+
+              {tones.length === 0 ? (
+                <p className="mt-3 rounded-md border border-dashed border-input px-3 py-4 text-center text-xs text-muted-foreground">
+                  Sin tonos: la ficha no mostrará selector de colores.
+                </p>
+              ) : (
+                <div className="mt-4 space-y-3">
+                  {tones.map((tone, index) => {
+                    const colorValue = /^#[0-9a-fA-F]{6}$/.test(tone.colorHex)
+                      ? tone.colorHex
+                      : "#BE185D";
+                    return (
+                      <div
+                        key={tone.key}
+                        className="grid grid-cols-1 gap-3 rounded-lg border border-border bg-background p-3 sm:grid-cols-2 lg:grid-cols-6"
+                      >
+                        <div>
+                          <label className="mb-1 block text-xs font-medium text-muted-foreground">
+                            Nombre del tono
+                          </label>
+                          <Input
+                            value={tone.name}
+                            onChange={(e) =>
+                              setTones((prev) =>
+                                prev.map((t) =>
+                                  t.key === tone.key ? { ...t, name: e.target.value } : t
+                                )
+                              )
+                            }
+                            placeholder="Ej: Rojo wine"
+                          />
+                        </div>
+                        <div>
+                          <label className="mb-1 block text-xs font-medium text-muted-foreground">
+                            Color
+                          </label>
+                          <div className="flex gap-2">
+                            <input
+                              type="color"
+                              className="h-8 w-10 shrink-0 cursor-pointer rounded border border-input bg-background p-0.5"
+                              value={colorValue}
+                              onChange={(e) =>
+                                setTones((prev) =>
+                                  prev.map((t) =>
+                                    t.key === tone.key ? { ...t, colorHex: e.target.value } : t
+                                  )
+                                )
+                              }
+                              aria-label={`Color del tono ${index + 1}`}
+                            />
+                            <Input
+                              className="h-8"
+                              value={tone.colorHex}
+                              onChange={(e) =>
+                                setTones((prev) =>
+                                  prev.map((t) =>
+                                    t.key === tone.key ? { ...t, colorHex: e.target.value } : t
+                                  )
+                                )
+                              }
+                              placeholder="#RRGGBB"
+                            />
+                          </div>
+                        </div>
+                        <div>
+                          <label className="mb-1 block text-xs font-medium text-muted-foreground">
+                            Precio
+                          </label>
+                          <Input
+                            type="number"
+                            min={0}
+                            step="0.01"
+                            value={tone.price}
+                            onChange={(e) =>
+                              setTones((prev) =>
+                                prev.map((t) =>
+                                  t.key === tone.key
+                                    ? { ...t, price: Number(e.target.value) || 0 }
+                                    : t
+                                )
+                              )
+                            }
+                          />
+                        </div>
+                        <div>
+                          <label className="mb-1 block text-xs font-medium text-muted-foreground">
+                            Stock
+                          </label>
+                          <Input
+                            type="number"
+                            min={0}
+                            value={tone.stock}
+                            onChange={(e) =>
+                              setTones((prev) =>
+                                prev.map((t) =>
+                                  t.key === tone.key
+                                    ? { ...t, stock: Number(e.target.value) || 0 }
+                                    : t
+                                )
+                              )
+                            }
+                          />
+                        </div>
+                        <div className="lg:col-span-2">
+                          <label className="mb-1 block text-xs font-medium text-muted-foreground">
+                            Imagen del tono
+                          </label>
+                          <div className="flex items-center gap-2">
+                            {tone.imageUrl ? (
+                              <div className="relative h-8 w-8 shrink-0 overflow-hidden rounded border border-border">
+                                <Image
+                                  src={tone.imageUrl}
+                                  alt=""
+                                  fill
+                                  sizes="32px"
+                                  className="object-cover"
+                                  unoptimized
+                                />
+                              </div>
+                            ) : (
+                              <ImagePlus
+                                className="h-5 w-5 shrink-0 text-muted-foreground"
+                                aria-hidden="true"
+                              />
+                            )}
+                            <input
+                              type="file"
+                              accept="image/*"
+                              hidden
+                              id={`tone-image-${tone.key}`}
+                              onChange={(e) => {
+                                void uploadToneImage(tone.key, e.target.files?.[0]);
+                                e.target.value = "";
+                              }}
+                            />
+                            <label
+                              htmlFor={`tone-image-${tone.key}`}
+                              className="cursor-pointer text-xs font-medium text-primary hover:underline"
+                            >
+                              {uploadingToneKey === tone.key ? "Subiendo…" : "Subir imagen"}
+                            </label>
+                          </div>
+                          <Input
+                            className="mt-1 h-8 text-xs"
+                            value={tone.imageUrl}
+                            onChange={(e) =>
+                              setTones((prev) =>
+                                prev.map((t) =>
+                                  t.key === tone.key ? { ...t, imageUrl: e.target.value } : t
+                                )
+                              )
+                            }
+                            placeholder="…o pega una URL"
+                          />
+                        </div>
+                        <div className="flex items-end justify-end lg:col-span-6">
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            onClick={() =>
+                              setTones((prev) => prev.filter((t) => t.key !== tone.key))
+                            }
+                          >
+                            <Trash2 className="h-3.5 w-3.5" aria-hidden="true" /> Quitar tono{" "}
+                            {index + 1}
+                          </Button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
             {/* Resumen en cuadrículas */}
             <div>
               <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
@@ -614,6 +896,7 @@ export default function AdminProductosPage() {
                   )}
                 </Cell>
                 <Cell label="Imágenes">{previewImages.length}</Cell>
+                <Cell label="Tonos">{tones.length || "—"}</Cell>
                 <Cell label="Descripción" className="sm:col-span-2 lg:col-span-1">
                   {form.description ? "Sí" : "—"}
                 </Cell>

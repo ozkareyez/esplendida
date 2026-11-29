@@ -70,7 +70,7 @@ export default function CarritoPage() {
 
       const lines = items.map(
         (item, i) =>
-          `${i + 1}. ${item.name} — ${item.brand} — $${item.price.toLocaleString("es-CO")} x ${item.quantity}`
+          `${i + 1}. ${item.name}${item.colorName ? ` (${item.colorName})` : ""} — ${item.brand} — $${item.price.toLocaleString("es-CO")} x ${item.quantity}`
       );
 
       const mensaje = `Hola Espléndida, quiero hacer este pedido (pedido #${data.numero}):
@@ -189,6 +189,16 @@ Método de entrega: ${formData.entrega === "domicilio" ? "Domicilio" : "Recoger 
                         <p className="text-body-sm mt-1 text-muted-foreground">
                           {item.brand}
                         </p>
+                        {item.colorName && (
+                          <p className="text-body-sm mt-1 inline-flex items-center gap-1.5 text-muted-foreground">
+                            <span
+                              className="h-2.5 w-2.5 rounded-full ring-1 ring-border"
+                              style={{ backgroundColor: item.color ?? undefined }}
+                              aria-hidden="true"
+                            />
+                            Tono: {item.colorName}
+                          </p>
+                        )}
                       </div>
                       <button
                         type="button"
