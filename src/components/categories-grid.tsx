@@ -72,18 +72,17 @@ export async function CategoriesGrid() {
         </div>
 
         {/* Retícula — DESIGN.md §26 */}
-        <div className="grid grid-cols-1 gap-5 sm:grid-cols-3 sm:gap-6 lg:gap-8">
+        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 sm:gap-6 lg:grid-cols-4 lg:gap-8">
           {categories.map((category) => {
             const imageSrc = CATEGORY_IMAGES[category.slug] ?? category.imageUrl;
             return (
-            <Link
-              key={category.id}
-              href={`/tienda/${category.slug}`}
-              className="group block rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-4 focus-visible:ring-offset-background"
-            >
-              <article className="card-elevated relative aspect-[4/5]">
-                <div className="absolute inset-0">
-                  <div className="img-zoom-container h-full w-full">
+              <Link
+                key={category.id}
+                href={`/tienda/${category.slug}`}
+                className="group block rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-4 focus-visible:ring-offset-background"
+              >
+                <article className="card-elevated overflow-hidden">
+                  <div className="img-zoom-container relative aspect-[4/5]">
                     {imageSrc ? (
                       <Image
                         src={imageSrc}
@@ -95,31 +94,26 @@ export async function CategoriesGrid() {
                     ) : (
                       <div className="h-full w-full bg-primary-lighter" aria-hidden="true" />
                     )}
-                    <div
-                      className="absolute inset-0 bg-gradient-to-t from-foreground/55 via-foreground/15 to-transparent transition-opacity duration-300 group-hover:from-foreground/65 group-hover:via-foreground/20"
-                      aria-hidden="true"
-                    />
                   </div>
-                </div>
 
-                <div className="absolute inset-0 z-10 flex flex-col justify-end p-5 lg:p-7">
-                  {category.description && (
-                    <p className="text-caption mb-2 text-white/85">{category.description}</p>
-                  )}
-                  <h3 className="text-h3 text-white">
-                    <span className="sr-only">Ver productos de </span>
-                    {category.name}
-                  </h3>
-                  <span className="mt-3 inline-flex items-center gap-2 text-body-sm font-semibold text-white">
-                    Ver productos
-                    <ArrowRight
-                      className="h-4 w-4 text-accent transition-transform duration-200 group-hover:translate-x-1"
-                      aria-hidden="true"
-                    />
-                  </span>
-                </div>
-              </article>
-            </Link>
+                  <div className="border-t border-primary/10 bg-white p-5 lg:p-6">
+                    {category.description && (
+                      <p className="text-caption mb-2 text-muted-foreground">{category.description}</p>
+                    )}
+                    <h3 className="text-h3 text-primary">
+                      <span className="sr-only">Ver productos de </span>
+                      {category.name}
+                    </h3>
+                    <span className="mt-3 inline-flex items-center gap-2 text-body-sm font-semibold text-primary">
+                      Ver productos
+                      <ArrowRight
+                        className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-1"
+                        aria-hidden="true"
+                      />
+                    </span>
+                  </div>
+                </article>
+              </Link>
             );
           })}
         </div>
