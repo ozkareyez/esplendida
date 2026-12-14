@@ -16,37 +16,64 @@ import { BUSINESS, MAPS_DIRECTIONS_URL, whatsappLink } from "@/lib/negocio";
 export const metadata: Metadata = {
   title: "Servicios de belleza",
   description:
-    "Limpieza facial, pestañas, diseño de cejas y depilación en el salón Espléndida. Cotiza tu cita por WhatsApp.",
+    "Limpieza facial, pestañas, diseño de cejas y depilación con cera en el salón Espléndida. Cotiza tu cita por WhatsApp.",
 };
 
 const SERVICES = [
   {
     icon: Droplets,
     name: "Limpieza facial",
+    tagline: "Dale a tu piel el cuidado que merece. ✨",
     description:
-      "Protocolo profesional que desintoxica, hidrata y devuelve luz a tu piel: extracción, masaje y mascarilla según tu tipo de rostro.",
-    points: ["Diagnóstico de piel", "Extracción de puntos negros", "Mascarilla e hidratación"],
+      "Disfruta de una experiencia de limpieza facial enfocada en mejorar la apariencia de tu piel, eliminar impurezas, favorecer su renovación y devolverle una sensación de frescura, suavidad y luminosidad.",
+    pointsLabel: "¿Qué puedes conseguir con este tratamiento?",
+    points: [
+      "Tratamientos personalizados.",
+      "Eliminación de impurezas superficiales.",
+      "Mejor apariencia y textura de la piel.",
+      "Una agradable sensación de hidratación y bienestar.",
+    ],
   },
   {
     icon: Eye,
     name: "Pestañas",
+    tagline: "Realza tu mirada y descubre el diseño de pestañas ideal para ti. 💗",
     description:
-      "Extensiones pelo a pelo, volumen ruso o lifting para una mirada deslumbrante y cómoda, con acabado natural o dramático a tu gusto.",
-    points: ["Pelo a pelo y volumen ruso", "Lifting y tinte", "Sellado de larga duración"],
+      "Trabajamos con fibras tecnológicas para crear diferentes estilos y efectos que aportan personalidad, definición y un acabado especial a tu mirada.",
+    pointsLabel: "Nuestros diseños:",
+    points: [
+      "Efecto hawaiano.",
+      "Efecto aurora.",
+      "Diseños personalizados.",
+      "Diferentes estilos y volúmenes según tu preferencia.",
+    ],
   },
   {
     icon: Paintbrush,
     name: "Diseño de cejas",
+    tagline: "Tus cejas también merecen un diseño especial. ✨",
     description:
-      "Armonizamos la forma de tus cejas con tu rostro usando depilación, microblading o delineado para un marco perfecto.",
-    points: ["Depilación con hilo y cera", "Micropigmentación", "Delineado natural"],
+      "Realizamos diseños personalizados teniendo en cuenta tus facciones y rasgos faciales, buscando armonizar tu mirada y resaltar la expresión natural de tu rostro.",
+    pointsLabel: "Nuestro servicio incluye:",
+    points: [
+      "Diseño de cejas de acuerdo con tus facciones.",
+      "Depilación con cera.",
+      "Aplicación de henna para aportar definición y un acabado más marcado.",
+    ],
   },
   {
     icon: Scissors,
-    name: "Depilación",
+    name: "Depilación con cera",
+    tagline: "Regálale a tu piel una sensación de suavidad y frescura.",
     description:
-      "Depilación corporal con cera caliente o fría en zonas faciales y corporales, con productos amables para pieles sensibles.",
-    points: ["Rostro, axilas y piernas", "Zona íntima", "Cuidado post-depilación"],
+      "Retiramos el vello desde la raíz para dejar tu piel delicada, suave y libre de vello por más tiempo. ¡Un momento de cuidado para ti! 💗",
+    pointsLabel: "Zonas:",
+    points: [
+      "Bikini parcial y completo.",
+      "Axilas.",
+      "Media pierna o pierna completa.",
+      "Otras zonas.",
+    ],
   },
 ];
 
@@ -74,13 +101,19 @@ export default function ServiciosPage() {
                 </span>
 
                 <h2 className="text-h3 mt-5 font-bold text-foreground">{service.name}</h2>
+                <p className="text-body-sm mt-2 font-medium text-foreground/90">
+                  {service.tagline}
+                </p>
                 <p className="text-body-sm mt-2 text-muted-foreground">{service.description}</p>
 
-                <ul className="mt-5 flex flex-col gap-2">
+                <p className="text-body-sm mt-5 font-semibold text-foreground">
+                  {service.pointsLabel}
+                </p>
+                <ul className="mt-3 flex flex-col gap-2">
                   {service.points.map((point) => (
-                    <li key={point} className="flex items-center gap-2 text-body-sm text-foreground/80">
-                      <Check className="h-4 w-4 shrink-0 text-accent" aria-hidden="true" />
-                      {point}
+                    <li key={point} className="flex items-start gap-2 text-body-sm text-foreground/80">
+                      <Check className="mt-0.5 h-4 w-4 shrink-0 text-accent" aria-hidden="true" />
+                      <span>{point}</span>
                     </li>
                   ))}
                 </ul>
@@ -91,7 +124,7 @@ export default function ServiciosPage() {
                   rel="noopener noreferrer"
                   className="mt-6 inline-flex min-h-11 items-center justify-center gap-1.5 self-start text-body-sm font-semibold text-primary transition-colors hover:text-primary-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
                 >
-                  Cotizar por WhatsApp
+                  Cotiza tu cita por WhatsApp
                   <ArrowRight className="h-4 w-4" aria-hidden="true" />
                 </a>
               </article>
@@ -99,7 +132,6 @@ export default function ServiciosPage() {
           })}
         </div>
 
-        {/* Banda de cierre: ubicación + agenda */}
         <div className="mt-10 flex flex-col items-start gap-6 rounded-2xl border border-border bg-primary-lighter/40 p-6 sm:flex-row sm:items-center sm:justify-between lg:p-8">
           <div className="flex items-start gap-4">
             <span className="mt-0.5 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white text-primary">

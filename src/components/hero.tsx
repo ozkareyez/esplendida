@@ -52,42 +52,44 @@ const CHRISTMAS_SLIDE: Slide = {
 
 const BASE_SLIDES: Slide[] = [
   {
-    src: cloudinary(IMG.landing.hero),
-    eyebrow: "Nueva colección",
-    title: "Descubre tu",
-    highlight: "nuevo look",
+    src: "/hero/esplendida1.jpeg",
+    eyebrow: "BIOAQUA Vitamin C",
+    title: "Ilumina y",
+    highlight: "revitaliza tu piel",
     description:
-      "Lo último de Purpure y Poción en labiales, sombras y bases. Ya disponible en tienda.",
-    href: "/tienda/maquillaje",
-    cta: "Ver nueva colección",
-  },
-  {
-    src: cloudinary(IMG.landing.hero2),
-    eyebrow: "Cuidado facial",
-    title: "Tu piel,",
-    highlight: "tus reglas",
-    description:
-      "Sérums, humectantes y protección solar con hasta 35% de descuento.",
+      "Línea facial con vitamina C para una piel más luminosa, hidratada y de tono uniforme. Limpador, sérum, crema y esencias.",
     href: "/tienda/skincare",
-    cta: "Ver skincare",
+    cta: "Ver cuidado facial",
   },
   {
-    src: cloudinary(IMG.landing.hero3),
-    eyebrow: "Combos y promos",
-    title: "Rutinas que",
-    highlight: "sí rinden",
-    description: "Combos completos de maquillaje y skincare con precio de promoción.",
-    href: "/tienda",
-    cta: "Ver combos",
-  },
-  {
-    src: cloudinary(IMG.landing.hero4),
-    eyebrow: "Cuidado capilar",
-    title: "Repara y",
-    highlight: "fortalece",
-    description: "Shampoos, aceites y máscaras con keratina para tu cabello.",
+    src: "/hero/esplendida2.jpeg",
+    eyebrow: "Click Hair Leche & Proteínas",
+    title: "Brillo y",
+    highlight: "fuerza para tu cabello",
+    description:
+      "Rutina capilar con shampoo, acondicionador y mascarilla para un cabello más suave, hidratado y manejable.",
     href: "/tienda/capilar",
-    cta: "Ver capilar",
+    cta: "Ver cuidado capilar",
+  },
+  {
+    src: "/hero/esplendida3.jpeg",
+    eyebrow: "Milagros Professional Miracle Repair",
+    title: "Devuélvele la vida",
+    highlight: "a tu cabello",
+    description:
+      "Reparación capilar intensiva en 3 pasos: shampoo, acondicionador y mascarilla para más fuerza, hidratación y brillo.",
+    href: "/tienda/capilar",
+    cta: "Comprar ahora",
+  },
+  {
+    src: "/hero/esplendida4.jpeg",
+    eyebrow: "Crush Kit",
+    title: "Un crush de color",
+    highlight: "para tus labios",
+    description:
+      "El dúo perfecto: Lip Gloss para brillo y Lip Tint para color en una presentación adorable. ¡Enamórate de tus labios!",
+    href: "/tienda/maquillaje",
+    cta: "Comprar ahora",
   },
 ];
 

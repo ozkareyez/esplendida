@@ -11,6 +11,13 @@ interface CategoryCard {
   imageUrl: string | null;
 }
 
+const CATEGORY_IMAGES: Record<string, string> = {
+  maquillaje: "/categorias/maquillaje.jpeg",
+  skincare: "/categorias/facial.jpeg",
+  facial: "/categorias/facial.jpeg",
+  capilar: "/categorias/capilar.jpeg",
+};
+
 async function getCategories(): Promise<CategoryCard[]> {
   try {
     const { prisma } = await import("@/lib/prisma");
@@ -66,7 +73,9 @@ export async function CategoriesGrid() {
 
         {/* Retícula — DESIGN.md §26 */}
         <div className="grid grid-cols-1 gap-5 sm:grid-cols-3 sm:gap-6 lg:gap-8">
-          {categories.map((category) => (
+          {categories.map((category) => {
+            const imageSrc = CATEGORY_IMAGES[category.slug] ?? category.imageUrl;
+            return (
             <Link
               key={category.id}
               href={`/tienda/${category.slug}`}
@@ -75,9 +84,9 @@ export async function CategoriesGrid() {
               <article className="card-elevated relative aspect-[4/5]">
                 <div className="absolute inset-0">
                   <div className="img-zoom-container h-full w-full">
-                    {category.imageUrl ? (
+                    {imageSrc ? (
                       <Image
-                        src={category.imageUrl}
+                        src={imageSrc}
                         alt=""
                         fill
                         className="object-cover object-center"
@@ -111,7 +120,8 @@ export async function CategoriesGrid() {
                 </div>
               </article>
             </Link>
-          ))}
+            );
+          })}
         </div>
       </div>
     </section>
