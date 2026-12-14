@@ -16,7 +16,20 @@ const CATEGORY_IMAGES: Record<string, string> = {
   skincare: "/categorias/facial.jpeg",
   facial: "/categorias/facial.jpeg",
   capilar: "/categorias/capilar.jpeg",
+  corporal: "/categorias/corporal.jpeg",
+  "cuidado-corporal": "/categorias/corporal.jpeg",
 };
+
+function getCategoryImage(category: CategoryCard): string | null {
+  const key = category.slug.toLowerCase();
+  if (CATEGORY_IMAGES[key]) return CATEGORY_IMAGES[key];
+  const name = category.name.toLowerCase();
+  if (name.includes("maquillaje")) return CATEGORY_IMAGES.maquillaje;
+  if (name.includes("facial") || name.includes("skincare")) return CATEGORY_IMAGES.skincare;
+  if (name.includes("capilar") || name.includes("cabello")) return CATEGORY_IMAGES.capilar;
+  if (name.includes("corporal") || name.includes("cuerpo")) return CATEGORY_IMAGES.corporal;
+  return category.imageUrl;
+}
 
 async function getCategories(): Promise<CategoryCard[]> {
   try {
@@ -74,7 +87,7 @@ export async function CategoriesGrid() {
         {/* Retícula — DESIGN.md §26 */}
         <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 sm:gap-6 lg:grid-cols-4 lg:gap-8">
           {categories.map((category) => {
-            const imageSrc = CATEGORY_IMAGES[category.slug] ?? category.imageUrl;
+            const imageSrc = getCategoryImage(category);
             return (
               <Link
                 key={category.id}
